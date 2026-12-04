@@ -8,7 +8,7 @@
 #include "int2048.h"
 class EvalVisitor : public Python3ParserBaseVisitor
 {
-	inline std::string zhuanyi_string(const std::string &s)
+	inline std::string zhuanyi_string(const std::string &s)//对转义字符的处理
 	{
 		std::string r;
 		for (size_t i = 0; i < s.size(); i++)
@@ -18,7 +18,7 @@ class EvalVisitor : public Python3ParserBaseVisitor
 				r += s[i];
 				continue;
 			}
-			++i;
+			++i;//看'\'后的元素，以确保'\n','\t','\r'之类的正常按一个char录入
 			switch (s[i])
 			{
 			case 'n':
@@ -46,7 +46,7 @@ class EvalVisitor : public Python3ParserBaseVisitor
 		}
 		return r;
 	}
-	inline std::string doublekuohaocheck(const std::string &s)
+	inline std::string doublekuohaocheck(const std::string &s)//f-string在的{{转译成{
 	{
 		std::string r;
 		for (size_t i = 0; i < s.size(); ++i)
@@ -59,7 +59,7 @@ class EvalVisitor : public Python3ParserBaseVisitor
 	}
 	std::vector<std::map<std::string, Value>> bianliang;
 	std::map<std::string, Func> func;
-	void write_bianliang(std::string s, Value v)
+	void write_bianliang(std::string s, Value v)//曾经的一个BUG：曾经这里变量作用域调用的时候是从栈顶一个一个找到栈底没有再写入的，可是实际上大作业要求是只查函数自己的那层栈和全局栈。
 	{
 		if (bianliang[bianliang.size() - 1].find(s) != bianliang[bianliang.size() - 1].end())
 		{
@@ -83,7 +83,7 @@ class EvalVisitor : public Python3ParserBaseVisitor
 		{
 			return bianliang[0][s];
 		}
-		std::cout << "wanyuanshenwande";
+		std::cout << "wanyuanshenwande";//一边玩原神一边编样例导致的
 		exit(0);
 	}
 	bool truthy(const Value &v)
@@ -108,7 +108,7 @@ class EvalVisitor : public Python3ParserBaseVisitor
 	{
 		if (a.tag == Value::STR && b.tag == Value::STR)
 		{
-			int c = a.s.compare(b.s);
+			int c = a.s.compare(b.s);//compare是按照字典序进行比较
 			if (op == "==")
 				return c == 0;
 			if (op == "!=")
@@ -164,9 +164,7 @@ class EvalVisitor : public Python3ParserBaseVisitor
 				return x <= y;
 			return x >= y;
 		}
-		if (op == "!=" && ((a.tag == Value::STR && isnum(b)) || (b.tag == Value::STR && isnum(a))))
-			return false;
-		return op == "!=";
+		return false;
 	}
 	Value negate(const Value &v)
 	{
