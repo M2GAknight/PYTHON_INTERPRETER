@@ -164,7 +164,7 @@ class EvalVisitor : public Python3ParserBaseVisitor
 				return x <= y;
 			return x >= y;
 		}
-		return false;
+		return false;//无法强制转换的就返回false
 	}
 	Value negate(const Value &v)
 	{
@@ -219,14 +219,14 @@ class EvalVisitor : public Python3ParserBaseVisitor
 	}
 	std::any visitSmall_stmt(Python3Parser::Small_stmtContext *ctx) override
 	{
-		if (ctx->expr_stmt() != nullptr)
+		if (ctx->expr_stmt() != nullptr)//是一个表达式或者赋值语句
 			return visit(ctx->expr_stmt());
 		else
-			return visit(ctx->flow_stmt());
+			return visit(ctx->flow_stmt());//是一个类似return一样的流程类
 	}
 	std::any visitExpr_stmt(Python3Parser::Expr_stmtContext *ctx) override
 	{
-		if (ctx->augassign() == nullptr && ctx->ASSIGN().size() == 0) // 就是一个简单的表达式
+		if (ctx->augassign() == nullptr && ctx->ASSIGN().size() == 0) // 就是一个简单的表达式（没有等号）
 		{
 			return visit(ctx->testlist()[0]);
 		}
@@ -260,7 +260,7 @@ class EvalVisitor : public Python3ParserBaseVisitor
 				write_bianliang(L[i]->getText(), vals[i]);
 			return {};
 		}
-		else // 是一个赋值式
+		else // 是一个赋值式，困难主要是连等和多变量赋值，如果是多变量的话x就是tuple
 		{
 			// TODO
 			Value x = eval(ctx->testlist()[ctx->testlist().size() - 1]);
@@ -317,7 +317,7 @@ class EvalVisitor : public Python3ParserBaseVisitor
 	}
 	std::any visitNot_test(Python3Parser::Not_testContext *ctx) override
 	{
-		if (ctx->not_test() != nullptr)
+		if (ctx->not_test() != nullptr)//注意要判断有没有取反符号
 		{
 			Value u = eval(ctx->not_test());
 			u = Value::boolean(!truthy(u));
@@ -398,9 +398,9 @@ class EvalVisitor : public Python3ParserBaseVisitor
 	{
 		return Value::str(ctx->getText());
 	}
-	std::any visitFactor(Python3Parser::FactorContext *ctx) override
+	std::any visitFactor(Python3Parser::FactorContext *ctx) override//可能前面有正负号
 	{
-		if (ctx->MINUS() != nullptr)
+		if (ctx->MINUS() != nullptr)//有符号就递归下一层factor
 		{
 			return negate(eval(ctx->factor()));
 		}
@@ -410,7 +410,7 @@ class EvalVisitor : public Python3ParserBaseVisitor
 	}
 	std::any visitTestlist(Python3Parser::TestlistContext *ctx) override
 	{
-		if (ctx->COMMA().empty())
+		if (ctx->COMMA().empty())//如果没有逗号就不会用tuple来存
 			return visit(ctx->test(0));
 		Value t;
 		t.tag = Value::TUPLE;
@@ -418,9 +418,9 @@ class EvalVisitor : public Python3ParserBaseVisitor
 			t.items.push_back(eval(x));
 		return t;
 	}
-	std::any visitAtom_expr(Python3Parser::Atom_exprContext *ctx) override
+	std::any visitAtom_expr(Python3Parser::Atom_exprContext *ctx) override//直接在这里解决函数，因为这里是最小的可以同时拥有函数名和调用值的节点了
 	{
-		if (ctx->trailer() == nullptr)
+		if (ctx->trailer() == nullptr)//没有调用
 			return visit(ctx->atom());
 		std::string fname = ctx->atom()->getText();
 
@@ -431,11 +431,11 @@ class EvalVisitor : public Python3ParserBaseVisitor
 			for (auto *a : al->argument())
 			{
 				if (a->ASSIGN() != nullptr)
-					kw[a->test(0)->getText()] = eval(a->test(1));
+					kw[a->test(0)->getText()] = eval(a->test(1));//kw：关键字索引的记录
 				else
-					args.push_back(eval(a->test(0)));
+					args.push_back(eval(a->test(0)));//按源码顺序排列
 			}
-		if (fname == "print")
+		if (fname == "print")//理论上print(3,3)要生成3 3
 		{
 			for (int i = 0; i < args.size(); ++i)
 			{
@@ -446,7 +446,7 @@ class EvalVisitor : public Python3ParserBaseVisitor
 			std::cout << '\n';
 			return Value{};
 		}
-		if (fname == "int")
+		if (fname == "int")//强制类型转换为int2048
 		{ // TODO
 
 			Value x = args[0];
@@ -507,11 +507,11 @@ class EvalVisitor : public Python3ParserBaseVisitor
 			{
 				const std::string &nm = f.FuncBL[i].name;
 				auto it = kw.find(nm);
-				if (i < args.size())
+				if (i < args.size())//这里其实用了grammar里“位置参数必须出现在关键字参数之前”
 					bianliang.back()[nm] = args[i];
 				else if (it != kw.end())
 					bianliang.back()[nm] = it->second;
-				else
+				else//最后再判默认
 					bianliang.back()[nm] = f.FuncBL[i].moren;
 			}
 			try
@@ -522,13 +522,13 @@ class EvalVisitor : public Python3ParserBaseVisitor
 			{
 				ans = sig.v;
 			}
-			bianliang.pop_back();
+			bianliang.pop_back();//最后销毁该层变量栈
 			return ans;
 		}
 		return {};
 	}
 	std::any visitAtom(Python3Parser::AtomContext *ctx) override
-	{
+	{//八种形态：名字、数字、连续字符串、None/True/False、括号表达式、f-string
 		if (ctx->NAME() != nullptr)
 		{
 			return read_bianliang(ctx->NAME()->getText());
@@ -536,7 +536,7 @@ class EvalVisitor : public Python3ParserBaseVisitor
 		if (ctx->NUMBER() != nullptr)
 		{
 			std::string s = ctx->NUMBER()->getText();
-			if (s.find('.') != std::string::npos)
+			if (s.find('.') != std::string::npos)//有小数点就按照floor来记
 				return Value::flt(std::stod(s));
 			return Value::num(sjtu::int2048(s));
 		}
@@ -545,7 +545,7 @@ class EvalVisitor : public Python3ParserBaseVisitor
 			std::string body;
 			for (auto *t : ctx->STRING())
 			{
-				std::string s = t->getText();
+				std::string s = t->getText();//注意这里的s会包含两侧的引号
 				body += zhuanyi_string(s.substr(1, s.size() - 2));
 			}
 			return Value::str(body);
@@ -566,12 +566,12 @@ class EvalVisitor : public Python3ParserBaseVisitor
 	std::any visitFormat_string(Python3Parser::Format_stringContext *ctx) override
 	{
 		std::string s;
-		for (auto *ch : ctx->children) // 顺序就是原文顺序
+		for (auto *ch : ctx->children) // 顺序就是原文顺序，如果分开枚举两类节点的话顺序就乱了
 		{
 			auto *t = dynamic_cast<antlr4::tree::TerminalNode *>(ch);
-			if (t != nullptr && t->getSymbol()->getType() == Python3Parser::FORMAT_STRING_LITERAL)
+			if (t != nullptr && t->getSymbol()->getType() == Python3Parser::FORMAT_STRING_LITERAL)//说明这个节点要按照普通的字符串内容那样原样存进去
 				s += doublekuohaocheck(zhuanyi_string(ch->getText()));
-			else if (t == nullptr)
+			else if (t == nullptr)//说明这个节点是{}内那种要求值的节点
 				s += vtostring(eval(ch));
 			else
 				continue;
@@ -600,7 +600,7 @@ class EvalVisitor : public Python3ParserBaseVisitor
 		Value x = eval(p[0]);
 		if (truthy(x))
 			return (visit(q[0]));
-		for (int i = 1; i < p.size(); i++)
+		for (int i = 1; i < p.size(); i++)//看后面有没有跟elif
 		{
 			x = eval(p[i]);
 			if (truthy(x))
@@ -635,7 +635,7 @@ class EvalVisitor : public Python3ParserBaseVisitor
 		func[ctx->NAME()->getText()].body = ctx->suite();
 		if (p == nullptr)
 			return Value{};
-		int n = p->tfpdef().size(), m = p->test().size();
+		int n = p->tfpdef().size(), m = p->test().size();//一共n个变量，其中后m个是有默认值的。
 		for (int i = 0; i < n - m; i++)
 		{
 			funcbl x;

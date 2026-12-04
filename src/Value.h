@@ -45,7 +45,7 @@ struct Value
     {
         Value r;
         r.tag = STR;
-        r.s = std::move(v);
+        r.s = v;
         return r;
     }
     static Value tuple(std::vector<Value> x)
@@ -223,7 +223,7 @@ inline Value operator/(const Value &a, const Value &b)
     return Value{};
 }
 
-inline Value floordiv(const Value &a, const Value &b)
+inline Value floordiv(const Value &a, const Value &b)//也就是“//”，向下取整。
 {
     if (a.tag == Value::BOOL && b.tag == Value::BOOL)
         return Value::num(sjtu::int2048(a.b) / sjtu::int2048(b.b));
